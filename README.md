@@ -136,8 +136,47 @@ flowchart LR
    ```bash
    gemlatch doctor --port 3006 --cdp-port 9222
    ```
-7. **Install this skill** by copying `skills/gemlatch-delegate/` into your host
-   agent's skills directory and starting a new session.
+7. **Install this skill** into your host agent's skills directory and start a new
+   session.
+
+   **One-command install via [`skills`](https://github.com/vercel-labs/skills) (Node.js >= 22.20):**
+
+   ```bash
+   # Interactive (pick host agents and scope)
+   npx skills add Zoybzo/gemlatch-delegate-skill --skill gemlatch-delegate
+
+   # Or target a specific host globally (-g; omit -g for project-local install)
+   npx skills add Zoybzo/gemlatch-delegate-skill --skill gemlatch-delegate -g -a claude-code
+   npx skills add Zoybzo/gemlatch-delegate-skill --skill gemlatch-delegate -g -a codex
+   npx skills add Zoybzo/gemlatch-delegate-skill --skill gemlatch-delegate -g -a opencode
+   npx skills add Zoybzo/gemlatch-delegate-skill --skill gemlatch-delegate -g -a gemini-cli
+   ```
+
+   **Manual symlink/copy (no Node.js required, macOS/Linux):**
+
+   Clone the repository once, then link or copy `skills/gemlatch-delegate` into
+   your host's skills directory:
+
+   | Host agent | User-wide skills directory | Project-local directory |
+   | --- | --- | --- |
+   | Claude Code | `~/.claude/skills/gemlatch-delegate` | `.claude/skills/gemlatch-delegate` |
+   | Codex | `~/.agents/skills/gemlatch-delegate` | `.agents/skills/gemlatch-delegate` |
+   | OpenCode | `~/.config/opencode/skills/gemlatch-delegate` (also reads `~/.agents/skills/`) | `.opencode/skills/gemlatch-delegate` |
+   | Gemini CLI | `~/.gemini/skills/gemlatch-delegate` (also reads `~/.agents/skills/`) | `.gemini/skills/gemlatch-delegate` |
+
+   ```bash
+   git clone https://github.com/Zoybzo/gemlatch-delegate-skill.git ~/.local/share/gemlatch-delegate-skill
+
+   # Example: symlink for Claude Code (swap target path from the table above for other hosts)
+   mkdir -p ~/.claude/skills && ln -sfn ~/.local/share/gemlatch-delegate-skill/skills/gemlatch-delegate ~/.claude/skills/gemlatch-delegate
+   ```
+
+   On Windows, copy the folder instead of symlinking, for example into
+   `%USERPROFILE%\.claude\skills\gemlatch-delegate`.
+
+   Start a new agent session so the host picks up `SKILL.md`. For Antigravity,
+   see the host-specific path in
+   [`references/setup.md`](skills/gemlatch-delegate/references/setup.md).
 
 ## Using it with an agent
 
