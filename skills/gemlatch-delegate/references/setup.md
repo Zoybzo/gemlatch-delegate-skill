@@ -214,3 +214,28 @@ needed per host.
   (Allow/Deny card), 5 (timeout), 7 (unreported result), or 12 (trigger failure);
   they must never auto-click approval cards or pass `--allow-write`,
   `--force`, or `--concurrent`.
+
+## Windows (native)
+
+Tested with GemLatch v0.7.0 and the ngrok tunnel.
+
+1. Install ngrok (`winget install ngrok -s msstore`), reopen PowerShell, and run
+   `ngrok config add-authtoken <token>`.
+2. Extract the Windows release zip. Run the commands below in Powershell from the folder
+   that contains `gemlatch.exe`.
+3. Run `.\start-delegate.bat` and enter the workspace path. Its prompts are in
+   Chinese. It starts the gateway and tunnel, copies the private MCP URL to the
+   clipboard, and makes sure a debugging Chrome is running on port 9222.
+4. In that Chrome window, sign in to Gemini and click on create new app, add the URL as a Custom MCP App
+   named `GemLatch` (see step 5 above).
+5. Run `.\gemlatch.exe doctor --port 3006 --cdp-port 9222`.
+6. In a new Gemini chat, mention `@GemLatch` and ask it to read a test file.
+
+Troubleshooting:
+
+- **Port 3006 is held by another process:** an older GemLatch is still running.
+  Check it with `Get-Process -Id <id>`, then `Stop-Process -Id <id>`.
+- **Script security warning:** if you downloaded the zip from the official
+  releases page, answer `R` (Run once).
+- **Gemini login check fails:** sign in inside the debugging Chrome, not your
+  everyday browser.
