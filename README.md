@@ -51,11 +51,13 @@ Skill**:
 | File | Purpose |
 | --- | --- |
 | [`skills/gemlatch-delegate/SKILL.md`](skills/gemlatch-delegate/SKILL.md) | Core Agent Skill: when to use, workflow, exit codes, safety boundaries |
+| [`skills/gemlatch-delegate/scripts/`](skills/gemlatch-delegate/scripts/) | Auditable shell helpers: low-friction wrapper (`gemlatch-delegate-run.sh`), one-time permission warm-up (`gemlatch-warmup.sh`), CDP tab focus/reload (`focus-gemini.sh`), standalone Chrome launcher (`launch-chrome.sh`) |
 | [`references/setup.md`](skills/gemlatch-delegate/references/setup.md) | Complete setup: gateway, public HTTPS tunnel, dedicated Chrome, Gemini Developer Mode |
 | [`references/troubleshooting.md`](skills/gemlatch-delegate/references/troubleshooting.md) | Symptom → fix playbook for tunnel, CDP, approval cards, timeouts, and permissions |
 | [`examples/task-recon.md`](examples/task-recon.md) | Ready-to-copy read-only repository recon task file |
 | [`examples/task-review.md`](examples/task-review.md) | Ready-to-copy independent code review task file |
 | [`examples/task-plan.md`](examples/task-plan.md) | Ready-to-copy read-only planning task file for a verify-then-execute handoff |
+| [`examples/task-warmup.md`](examples/task-warmup.md) | One-time read-only permission warm-up task file |
 | [`docs/domestic-platforms.md`](docs/domestic-platforms.md) | Listing metadata and compliance checklist for Chinese skill platforms (does not affect the installable skill package) |
 | [`SECURITY.md`](SECURITY.md) | Secret handling and vulnerability reporting |
 
@@ -94,10 +96,16 @@ flowchart LR
 ├── examples/
 │   ├── task-plan.md
 │   ├── task-recon.md
-│   └── task-review.md
+│   ├── task-review.md
+│   └── task-warmup.md
 └── skills/
     └── gemlatch-delegate/
         ├── SKILL.md
+        ├── scripts/
+        │   ├── focus-gemini.sh
+        │   ├── gemlatch-delegate-run.sh
+        │   ├── gemlatch-warmup.sh
+        │   └── launch-chrome.sh
         └── references/
             ├── setup.md
             └── troubleshooting.md
@@ -193,7 +201,28 @@ can also ask explicitly:
 > `<PROJECT_DIR>`, focusing on `<area>`. Do not modify any files. Verify its
 > findings before adding them to your plan.
 
-Or run the CLI directly:
+Or run the bundled low-friction wrapper (handles health checks, smart
+`--continue` session reuse, automatic recovery for exit codes 5/7/12/15,
+workspace reset, and automatic Chrome tab focus + notification on exit 4):
+
+```bash
+skills/gemlatch-delegate/scripts/gemlatch-delegate-run.sh \
+  --workspace "<PROJECT_DIR>" \
+  --template recon \
+  --task-file "<TASK_FILE>" \
+  --mention GemLatch \
+  --timeout-sec 180 \
+  --report-path "<REPORT_JSON>"
+```
+
+Run the one-time warm-up once so you can click **Always allow** for the
+read-only tools up front and avoid repeated browser interruptions:
+
+```bash
+skills/gemlatch-delegate/scripts/gemlatch-warmup.sh --workspace "<PROJECT_DIR>"
+```
+
+Or run the raw CLI directly:
 
 ```bash
 gemlatch delegate \
@@ -201,7 +230,7 @@ gemlatch delegate \
   --template recon \
   --task-file "<TASK_FILE>" \
   --mention GemLatch \
-  --new-chat --format json \
+  --continue --format json \
   --timeout-sec 180 \
   --report-path "<REPORT_JSON>"
 ```

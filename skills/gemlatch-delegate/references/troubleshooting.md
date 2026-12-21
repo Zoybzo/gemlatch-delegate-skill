@@ -34,9 +34,16 @@ gemlatch task status --port 3006
 ### Allow / Deny card (exit code 4)
 
 GemLatch intentionally returns `needs_human` and never auto-clicks Google's
-confirmation card. Ask the user to review and click **Allow once** or **Always
-allow** in the dedicated Chrome window. After approval, start a fresh delegate
-task; an already-exited task may no longer accept tools.
+confirmation card. `scripts/gemlatch-delegate-run.sh` automatically runs
+`scripts/focus-gemini.sh` to activate the exact CDP tab, bring the dedicated
+Chrome window to the front, and send a desktop notification so you do not have
+to hunt for the window.
+
+Review the prompt and click **Always allow** (recommended for read-only tools)
+or **Allow once**. To avoid repeated per-tool interruptions, run
+`scripts/gemlatch-warmup.sh` once up front to approve all read-only tools.
+After approval, start a fresh delegate task; an already-exited task may no
+longer accept tools.
 
 Clicking the card by script is a compliance and security violation. Do not do it.
 
@@ -62,10 +69,15 @@ unreliable rather than accepting a paraphrased answer.
 
 ### Trigger/submission failed (exit code 12)
 
-The composer state can get stuck after a previous run. Refresh the Gemini Web
-tab (or ask the user to), confirm the URL is `https://gemini.google.com/app?hl=en`
-and signed in, then retry. If CDP is wedged, restart the dedicated Chrome window
-and rerun `gemlatch doctor`.
+The composer state can get stuck after a previous run.
+`scripts/gemlatch-delegate-run.sh` automatically cancels any residual task,
+navigates the Gemini tab back to `https://gemini.google.com/app?hl=en` via
+`scripts/focus-gemini.sh --reload`, and retries once with `--new-chat`.
+
+If it still fails after automatic recovery, focus the tab (`scripts/focus-gemini.sh`),
+confirm the URL is `https://gemini.google.com/app?hl=en` and signed in, close
+extra old Gemini tabs, and retry. If CDP is wedged, restart the dedicated Chrome
+window with `scripts/launch-chrome.sh` and rerun `gemlatch doctor`.
 
 ### "gemlatch tool is not available" / "no tool calls are remaining" / `mcp_tool_calls: 0`
 

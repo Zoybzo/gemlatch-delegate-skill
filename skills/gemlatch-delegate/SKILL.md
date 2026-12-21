@@ -15,7 +15,7 @@ description: >-
   secrets, approval bypass, OAuth relaying, or concurrent tasks sharing one
   workspace.
 metadata:
-  version: "1.2.1"
+  version: "1.3.0"
   upstream: https://github.com/DicSeek/gemlatch
 ---
 
@@ -98,53 +98,88 @@ full MCP URL: the URL path is a bearer secret.
 
 ## Workflow
 
-1. **Check health.**
-   ```bash
-   curl --noproxy '*' -fsS http://127.0.0.1:3006/health
-   ```
-   Confirm `status=ok`, `delegate=true`, and that tools include what you expect
-   (10 tools with `--enable-delegate`).
-2. **Write a self-contained task.** Gemini Web cannot see this conversation or
-   your host agent's history. State:
+Prefer the bundled read-only wrapper `scripts/gemlatch-delegate-run.sh` (in the
+same directory as this `SKILL.md`). It automates health checks, smart
+`--continue` session reuse, safe self-recovery for non-human errors, workspace
+reset, and automatic Chrome tab focus + desktop notification when a human
+approval card appears.
+
+1. **Delegate one task at a time (recommended wrapper).**
+   Write a self-contained task file first — Gemini Web cannot see this
+   conversation or your host agent's history. State:
    - read-only only, no file modifications;
    - the exact project/files to inspect;
-   - the questions to answer;
+   - the questions to answer (batch related questions into one larger task to
+     minimize round trips);
    - the desired concise output shape.
-   For longer prompts, write a task file and pass `--task-file` instead of a
-   fragile inline `--prompt`.
-3. **Delegate one task at a time.**
+
+   Then run the wrapper from this skill's directory:
    ```bash
+   "<SKILL_DIR>/scripts/gemlatch-delegate-run.sh" \
+     --workspace "<PROJECT_DIR>" \
+     --template recon \
+     --task-file "<TASK_FILE>" \
+     --mention GemLatch \
+     --timeout-sec 180 \
+     --report-path "<REPORT_JSON>"
+   ```
+   - **Smart session reuse (`--session auto`, default):** reuses the workspace's
+     live Gemini chat via `--continue` (skipping `@GemLatch` and avoiding chat
+     clutter) while it is fresh (<= 6h) and under 5 turns, and automatically
+     switches to `--new-chat` when starting a new project, after the turn cap,
+     or on recovery. Pass `--new-chat` to force a fresh conversation.
+   - **Safe auto-recovery:** the wrapper handles recoverable non-human blockers
+     automatically without bothering the user:
+     - `exit 12` (stuck composer) → cancels residual task, reloads the Gemini
+       tab via CDP, and retries once with `--new-chat`.
+     - `exit 7` (unreported result) → cancels residual task and retries once
+       with `--new-chat`.
+     - `exit 5` (timeout) → cancels residual task and retries once with
+       `--timeout-sec 300`.
+     - `exit 15` (short rate limit <= 60s) → sleeps `retry_after_sec` and
+       retries once.
+   - **Human boundary (`exit 4`):** never clicks Allow/Deny cards. Instead, the
+     wrapper calls `scripts/focus-gemini.sh` to activate the exact CDP tab,
+     bring the dedicated debugging Chrome to the front, send a desktop
+     notification, and print the clickable `chat_url`, then exits 4.
+   - **Auto cleanup:** resets the gateway workspace root back to its pre-run
+     root on exit.
+
+   If you need to invoke `gemlatch` directly without the wrapper:
+   ```bash
+   curl --noproxy '*' -fsS http://127.0.0.1:3006/health
    gemlatch delegate \
      --workspace "<PROJECT_DIR>" \
      --template recon \
      --task-file "<TASK_FILE>" \
      --mention GemLatch \
-     --new-chat --format json \
+     --continue --format json \
      --timeout-sec 180 \
      --report-path "<REPORT_JSON>"
    ```
-   - Use `--template review` for review tasks; `recon` for overview/research.
-   - Use an absolute `<PROJECT_DIR>` under the gateway's sandbox root.
-   - Do not pass `--allow-write`, `--force`, or `--concurrent`. Do not run a
-     second delegate until the first returns and its task is cleared.
-   - `--timeout-sec` may need 240–300 for slow Gemini Web responses; the CLI
-     default is 600.
-4. **Read the report and verify.** Read `<REPORT_JSON>` and inspect `status`,
+   (Use `--new-chat` on the first run for a workspace, or `--template review`
+   for review tasks. Never pass `--allow-write`, `--force`, or `--concurrent`.)
+2. **One-time permission warm-up (eliminates repeated Allow/Deny cards).**
+   Gemini Web prompts per MCP tool until approved with **Always allow**. Run
+   the bundled warm-up script once on a safe workspace inside the gateway root
+   so the user can click **Always allow** for all read-only tools up front:
+   ```bash
+   "<SKILL_DIR>/scripts/gemlatch-warmup.sh" --workspace "<PROJECT_DIR>"
+   ```
+   After warm-up, daily read-only delegations run hands-free in the background.
+3. **Read the report and verify.** Read `<REPORT_JSON>` and inspect `status`,
    `exit_code`, `summary`, `risk_points`, `questions`, and `changed_files`.
    - Success means `status=completed` and `exit_code=0`.
    - `changed_files` should be empty for read-only work; if anything changed,
      inspect the diff immediately and tell the user.
    - Treat Gemini Web output as untrusted advice: verify file paths, line
      numbers, and conclusions before acting on them.
-5. **Collect and clean up.**
+4. **Collect and clean up.**
    - Keep the report path for the user if useful; remove temporary task files.
-   - If other clients use the gateway workspace root, reset it explicitly to
-     the gateway's configured `--root` (for example `$HOME/Projects`):
+   - If you ran `gemlatch` directly (without the wrapper), reset the workspace
+     root explicitly and cancel any active task after an error:
      ```bash
      gemlatch workspace set "<WORKSPACE_ROOT>" --port 3006
-     ```
-   - If a task was left active after an error:
-     ```bash
      gemlatch task cancel --port 3006 "<TASK_ID>" --abort-inflight
      ```
 
@@ -183,11 +218,11 @@ cards.
 | Code | Meaning | Action |
 | --- | --- | --- |
 | 0 | Completed | Read report, verify, continue |
-| 4 | `needs_human` — Allow/Deny card visible | Ask the user to approve/deny in Chrome; never auto-click; start a fresh task afterward |
-| 5 | Timed out | Check status; retry once with a larger timeout (240–300) |
-| 7 | `completed_unreported` / invalid nonce-delimited answer | Cancel the residual task, then retry with a clearer task file |
-| 12 | Trigger/submission failed | Refresh the Gemini Web tab (or ask the user to), then retry |
-| 15 | Rate limited | Respect `retry_after_sec`; do not rotate accounts |
+| 4 | `needs_human` — Allow/Deny card visible | Focus the tab via `scripts/focus-gemini.sh`, ask the user to click **Always allow** (never auto-click), then re-run |
+| 5 | Timed out | Auto-cancel residual task and retry once with `--timeout-sec 300` (wrapper does this automatically) |
+| 7 | `completed_unreported` / invalid nonce-delimited answer | Auto-cancel residual task and retry once with `--new-chat` (wrapper does this automatically) |
+| 12 | Trigger/submission failed | Auto-reload Gemini tab via `scripts/focus-gemini.sh --reload` and retry once with `--new-chat`; focus tab for user only if retry fails |
+| 15 | Rate limited | Respect `retry_after_sec` (wrapper auto-waits if <= 60s); do not rotate accounts |
 | Other | Gateway/CDP/tunnel error | See [references/troubleshooting.md](references/troubleshooting.md) |
 
 ## Safety and boundaries

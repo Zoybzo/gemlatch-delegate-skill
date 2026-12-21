@@ -1,6 +1,6 @@
 # 国内 Skill 平台上架与合规说明
 
-本文档用于维护本仓库在国内 Skill 平台（腾讯 SkillHub、魔搭 ModelScope Skills 市场、Gitee / GitCode 镜像等）的上架元数据与合规自检清单。它**故意放在 `skills/gemlatch-delegate/` 目录之外**，以保证可安装的 Skill 包只包含 `SKILL.md` 与 `references/`，不随安装体积分发运营类文档。
+本文档用于维护本仓库在国内 Skill 平台（腾讯 SkillHub、魔搭 ModelScope Skills 市场、Gitee / GitCode 镜像等）的上架元数据与合规自检清单。它**故意放在 `skills/gemlatch-delegate/` 目录之外**，以保证可安装的 Skill 包只包含 `SKILL.md`、`scripts/` 与 `references/`，不随安装体积分发运营类文档。
 
 > 定位提醒：本仓库是配套的 **Agent Skill 与文档**，不是“一键安装即用”的纯提示词。任何平台的上架简介都必须先说明使用前提，避免未部署环境的用户在安装后被宿主 Agent 误触发。
 
@@ -89,7 +89,7 @@ npx skills add Zoybzo/gemlatch-delegate-skill --skill gemlatch-delegate
 
 ### 安全扫描自检
 
-- [ ] 纯 Markdown 文档与 Skill 文本，无脚本、无可执行文件、无二进制。
+- [ ] 无二进制与第三方隐藏依赖；`scripts/` 下的辅助脚本均为明文可审计 shell 脚本，仅做健康检查、会话复用、安全重试与窗口置顶，绝不自动点击 Allow/Deny 审批卡。
 - [ ] 无硬编码密钥、真实 MCP URL、个人本机路径或真实任务 ID；全部使用占位符（如 `<PROJECT_DIR>`、`<TASK_FILE>`、`<REPORT_JSON>`）。
 - [ ] 明确声明 Allow/Deny 审批卡不代点，必须人工处理。
 - [ ] 内置 `recon` / `review` 模板保持只读，不默认开启写权限。
@@ -118,13 +118,14 @@ git status -sb
 git diff --stat
 git diff --check
 
-# 1) 校验 SKILL.md frontmatter 合法且名称/版本未变
-python3 -c "import re, pathlib; s = pathlib.Path('skills/gemlatch-delegate/SKILL.md').read_text(); m = re.match(r'^---\n(.*?)\n---\n', s, re.S); assert m, 'missing frontmatter'; fm = m.group(1); assert 'name: gemlatch-delegate' in fm; assert 'version: \"1.2.1\"' in fm; print('FRONTMATTER_OK', len(fm))"
+# 1) 校验 SKILL.md frontmatter 合法且名称/版本一致
+python3 -c "import re, pathlib; s = pathlib.Path('skills/gemlatch-delegate/SKILL.md').read_text(); m = re.match(r'^---\n(.*?)\n---\n', s, re.S); assert m, 'missing frontmatter'; fm = m.group(1); assert 'name: gemlatch-delegate' in fm; assert 'version: \"1.3.0\"' in fm; print('FRONTMATTER_OK', len(fm))"
 
 # 2) 泄露检查（占位符写法避免检查命令自身命中）
 grep -rnE '/Use[r]s/|\.ts\.ne[t]|secret\.ke[y]=|current-mcp-url\.tx[t]=|task_[0-9]{8}_' \
   README.md README.zh-CN.md docs/domestic-platforms.md \
-  skills/gemlatch-delegate/SKILL.md skills/gemlatch-delegate/references/troubleshooting.md \
+  skills/gemlatch-delegate/SKILL.md skills/gemlatch-delegate/references/ \
+  skills/gemlatch-delegate/scripts/ \
   || echo "NO_LEAKS_FOUND"
 
 # 3) 风险文案检查
@@ -133,4 +134,4 @@ grep -rnE '白[嫖]|无限[额]度|破[解]|翻[墙]|科学上[网]' \
   || echo "NO_RISKY_COPY_FOUND"
 ```
 
-预期结果：`git diff --check` 无输出；输出 `FRONTMATTER_OK`；输出 `NO_LEAKS_FOUND` 与 `NO_RISKY_COPY_FOUND`；仅改动许可范围内的文件且不产生未跟踪的二进制或脚本。
+预期结果：`git diff --check` 无输出；输出 `FRONTMATTER_OK`；输出 `NO_LEAKS_FOUND` 与 `NO_RISKY_COPY_FOUND`；仅改动许可范围内的文件且不产生未跟踪的二进制文件。

@@ -98,27 +98,46 @@ Then retest the external `/health`. Restart Funnel if needed.
 
 ## 4. Launch dedicated Chrome for Gemini Web
 
-Use a dedicated profile, not your everyday browser window. On macOS:
+Use a dedicated profile, not your everyday browser window. The bundled launcher
+`scripts/launch-chrome.sh` starts a standalone `--app` window with background
+throttling disabled so delegations keep running smoothly while the window sits
+behind other apps:
+
+```bash
+"<SKILL_DIR>/scripts/launch-chrome.sh" --cdp-port 9222
+```
+
+To keep a distinct Dock icon separate from your daily Chrome on macOS, pass a
+second Chromium-based browser if installed (for example `--browser "Google
+Chrome Canary"`), or use `--normal-window` if you prefer tabs.
+
+Manual command (macOS):
 
 ```bash
 open -na "Google Chrome" --args \
   --remote-debugging-port=9222 \
   --user-data-dir="$HOME/.gemlatch-chrome-profile" \
-  "https://gemini.google.com/app?hl=en"
+  --disable-background-timer-throttling \
+  --disable-backgrounding-occluded-windows \
+  --disable-renderer-backgrounding \
+  --app="https://gemini.google.com/app?hl=en"
 ```
 
-On Linux:
+Manual command (Linux):
 
 ```bash
 google-chrome \
   --remote-debugging-port=9222 \
   --user-data-dir="$HOME/.gemlatch-chrome-profile" \
-  "https://gemini.google.com/app?hl=en"
+  --disable-background-timer-throttling \
+  --disable-backgrounding-occluded-windows \
+  --disable-renderer-backgrounding \
+  --app="https://gemini.google.com/app?hl=en"
 ```
 
-Sign in once with the Gemini account; keep this window open and its UI in
-English. Do not browse unrelated sites in this profile or change its language.
-Verify CDP:
+Sign in once with the Gemini account; keep this window open (it can stay in the
+background) and its UI in English. Do not browse unrelated sites in this profile
+or change its language. Verify CDP:
 
 ```bash
 curl -s http://127.0.0.1:9222/json/version
@@ -180,9 +199,23 @@ printf 'print("hello gemlatch")\n' > "$HOME/Projects/gemlatch-smoke/hello.py"
 printf '# Smoke test\nRead hello.py when asked.\n' > "$HOME/Projects/gemlatch-smoke/README.md"
 ```
 
-Run a read-only recon with a 180–300 second timeout. Inspect the JSON report and
-confirm `exit_code=0`, `changed_files=[]`, and a truthful summary. Remove the
-smoke workspace afterward.
+Run the one-time read-only permission warm-up so you can click **Always allow**
+for the read-only MCP tools up front (instead of getting interrupted tool-by-tool
+during daily tasks):
+
+```bash
+"<SKILL_DIR>/scripts/gemlatch-warmup.sh" --workspace "$HOME/Projects/gemlatch-smoke"
+```
+
+Whenever an approval card appears, `focus-gemini.sh` brings the dedicated Chrome
+window and exact tab to the front. Review and click **Always allow** for the
+read-only tools, then press Enter to continue until the warm-up finishes with
+`exit_code=0`, `changed_files=[]`. Remove the smoke workspace afterward.
+
+For daily tasks, use `"<SKILL_DIR>/scripts/gemlatch-delegate-run.sh"`, which
+reuses the active workspace chat (`--continue` in `auto` mode), auto-recovers
+from non-human errors (`exit 5 / 7 / 12 / 15`), resets the gateway workspace on
+exit, and brings Chrome to the front only when human approval is truly needed.
 
 ## 8. Calling from DeepSeek, Codex, and worker agents
 

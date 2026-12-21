@@ -37,11 +37,13 @@ GemLatch 借助 Google 官方的 Custom MCP Apps / Developer Mode，把 Gemini �
 | 文件 | 用途 |
 | --- | --- |
 | [`skills/gemlatch-delegate/SKILL.md`](skills/gemlatch-delegate/SKILL.md) | 核心 Skill：适用场景、流程、退出码、安全边界 |
+| [`skills/gemlatch-delegate/scripts/`](skills/gemlatch-delegate/scripts/) | 明文可审计辅助脚本：一键低摩擦封装（`gemlatch-delegate-run.sh`）、一次性只读权限预热（`gemlatch-warmup.sh`）、CDP 自动置顶/刷新（`focus-gemini.sh`）、独立后台 Chrome 启动（`launch-chrome.sh`） |
 | [`references/setup.md`](skills/gemlatch-delegate/references/setup.md) | 完整部署：网关、公网 HTTPS 隧道、专用 Chrome、Gemini Developer Mode |
 | [`references/troubleshooting.md`](skills/gemlatch-delegate/references/troubleshooting.md) | 故障排查：隧道、CDP、审批卡、超时、权限 |
 | [`examples/task-recon.md`](examples/task-recon.md) | 可直接复制使用的只读调研任务文件 |
 | [`examples/task-review.md`](examples/task-review.md) | 可直接复制使用的独立代码评审任务文件 |
 | [`examples/task-plan.md`](examples/task-plan.md) | 可直接复制使用的只读规划任务文件，用于「先核对再执行」流程 |
+| [`examples/task-warmup.md`](examples/task-warmup.md) | 一次性只读工具权限预热任务文件 |
 | [`docs/domestic-platforms.md`](docs/domestic-platforms.md) | 面向国内 Skill 平台的上架元数据与合规清单（不影响可安装 Skill 包内容） |
 | [`SECURITY.md`](SECURITY.md) | 密钥处理与漏洞报告说明 |
 
@@ -76,10 +78,16 @@ flowchart LR
 ├── examples/
 │   ├── task-plan.md
 │   ├── task-recon.md
-│   └── task-review.md
+│   ├── task-review.md
+│   └── task-warmup.md
 └── skills/
     └── gemlatch-delegate/
         ├── SKILL.md
+        ├── scripts/
+        │   ├── focus-gemini.sh
+        │   ├── gemlatch-delegate-run.sh
+        │   ├── gemlatch-warmup.sh
+        │   └── launch-chrome.sh
         └── references/
             ├── setup.md
             └── troubleshooting.md
@@ -163,7 +171,25 @@ flowchart LR
 
 > 用 `gemlatch-delegate` Skill，对 `<项目目录>` 做一次只读评审，重点看 `<模块>`。不要修改任何文件，拿到结果后先核对，再纳入你的计划。
 
-或者手动执行 CLI：
+推荐直接用自带的低摩擦封装脚本（自动健康检查、同项目智能 `--continue` 复用对话、自动处理退出码 5/7/12/15 并在结束时重置 workspace；遇到退出码 4 审批卡时自动把对应 Chrome 标签页置顶并弹窗通知，绝不代点）：
+
+```bash
+skills/gemlatch-delegate/scripts/gemlatch-delegate-run.sh \
+  --workspace "<PROJECT_DIR>" \
+  --template recon \
+  --task-file "<TASK_FILE>" \
+  --mention GemLatch \
+  --timeout-sec 180 \
+  --report-path "<REPORT_JSON>"
+```
+
+首次使用建议先跑一次只读权限预热，把常用只读工具一次性点成 **Always allow**，后续日常任务基本全程后台静默完成：
+
+```bash
+skills/gemlatch-delegate/scripts/gemlatch-warmup.sh --workspace "<PROJECT_DIR>"
+```
+
+或者手动执行原始 CLI：
 
 ```bash
 gemlatch delegate \
@@ -171,7 +197,7 @@ gemlatch delegate \
   --template recon \
   --task-file "<TASK_FILE>" \
   --mention GemLatch \
-  --new-chat --format json \
+  --continue --format json \
   --timeout-sec 180 \
   --report-path "<REPORT_JSON>"
 ```
