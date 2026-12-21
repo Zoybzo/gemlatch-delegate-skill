@@ -43,6 +43,12 @@ Skill**:
   independent review; no accidental edits.
 - **One task at a time** — avoids workspace races on a single gateway.
 - **Human approval respected** — Allow/Deny prompts are never clicked by scripts.
+- **Low-friction wrapper and safe recovery (v1.3.0)** — same-project smart
+  `--continue` session reuse, one-time read-only permission warm-up
+  (**Always allow**), bounded self-recovery for non-human errors (exit codes
+  `5/7/12/15`), and automatic focus of the exact debugging Chrome tab plus a
+  desktop notification when an approval card blocks the run (exit `4`) — never
+  clicked on the user's behalf.
 - **Portable** — placeholders and configuration guidance instead of hard-coded
   machine paths, hostnames, or secrets.
 
@@ -73,10 +79,15 @@ flowchart LR
     A -->|"verified summary"| U
 ```
 
-- Your host agent prepares a self-contained task and calls the CLI.
-- GemLatch opens a new Gemini Web chat in the dedicated Chrome profile, sends an
-  `@AppName` mention plus the task id, and waits while Gemini Web calls MCP tools
-  to inspect the selected workspace.
+- Your host agent prepares a self-contained task and calls the recommended
+  read-only wrapper `scripts/gemlatch-delegate-run.sh` (the raw `gemlatch
+  delegate` CLI still works).
+- The wrapper reuses the current project's active Gemini Web conversation with
+  smart `--continue` (`--session auto` by default), skipping the `@AppName`
+  mention; it falls back to a new conversation for a new project, an
+  aged/over-turn or no-longer-open session, or a self-healing retry.
+- GemLatch sends the task id and waits while Gemini Web calls MCP tools to
+  inspect the selected workspace.
 - Gemini Web returns a nonce-delimited result; GemLatch writes a compact JSON
   report (status, summary, risks, changed files) for the host agent.
 - The host agent verifies the report and continues planning or editing itself —
@@ -134,12 +145,22 @@ flowchart LR
    tailscale funnel --bg --yes --https=443 http://127.0.0.1:3006
    ```
    The MCP URL is `https://<public-host>/mcp/<key>`. Treat it as a password.
-4. **Start dedicated Chrome** with remote debugging and a separate profile:
+4. **Start dedicated Chrome** with the bundled launcher (idempotent; skips if
+   CDP is already up on that port):
+   ```bash
+   skills/gemlatch-delegate/scripts/launch-chrome.sh --cdp-port 9222
+   ```
+   It starts a separate-profile, standalone `--app` window with background
+   throttling disabled. Manual alternative with the same flags (see
+   [`references/setup.md`](skills/gemlatch-delegate/references/setup.md)):
    ```bash
    open -na "Google Chrome" --args \
      --remote-debugging-port=9222 \
      --user-data-dir="$HOME/.gemlatch-chrome-profile" \
-     "https://gemini.google.com/app?hl=en"
+     --disable-background-timer-throttling \
+     --disable-backgrounding-occluded-windows \
+     --disable-renderer-backgrounding \
+     --app="https://gemini.google.com/app?hl=en"
    ```
    Sign in to Gemini Web in English (US), keep the window open, and enable
    Developer Mode.
@@ -260,9 +281,11 @@ the worker prompt.
   Gemini Web browser session. Use an external queue/lock across all agents and
   workers; do not pass `--concurrent` or dispatch a second task before the first
   returns.
-- **Stop at human boundaries:** a worker must report exit code 4 (Allow/Deny
-  card), 5, 7, or 12 to the orchestrator and stop; it must not click approval
-  cards or add `--allow-write`/`--force`.
+- **Stop at human boundaries:** `gemlatch-delegate-run.sh` performs one safe
+  automatic recovery pass for exit codes 5/7/12/15; if a failure persists after
+  that pass, or exit code 4 (Allow/Deny card) appears, the worker must report it
+  to the orchestrator and stop. It must not click approval cards or add
+  `--allow-write`/`--force`.
 
 ### Plan with Gemini Web, verify, then execute
 
@@ -291,11 +314,11 @@ work that benefits from a stronger read-only second model.
 | Code | Meaning | What to do |
 | --- | --- | --- |
 | `0` | Completed | Verify the report and continue |
-| `4` | `needs_human` — Allow/Deny card shown | Ask the user to approve/deny in Chrome, then rerun |
-| `5` | Timed out | Retry once with `--timeout-sec 240`–`300` |
-| `7` | `completed_unreported` / invalid result | Cancel residual task and retry with a clearer task file |
-| `12` | Trigger/submission failed | Refresh the Gemini tab and retry |
-| `15` | Rate limited | Respect `retry_after_sec`; do not rotate accounts |
+| `4` | `needs_human` — Allow/Deny card shown | The wrapper focuses the exact CDP tab and sends a desktop notification (it never clicks); ask the user to click **Always allow** for read-only tools, or run `gemlatch-warmup.sh` up front |
+| `5` | Timed out | The wrapper cancels the residual task and retries once with `--timeout-sec 300` (keeps a larger value if already set) |
+| `7` | `completed_unreported` / invalid result | The wrapper cancels the residual task and retries once with `--new-chat` |
+| `12` | Trigger/submission failed (e.g. `@GemLatch` completion popup not dismissed) | The wrapper cancels the residual task, reloads the Gemini tab via `focus-gemini.sh --reload`, and retries once with `--new-chat`; only if both attempts fail does it focus the tab for inspection |
+| `15` | Rate limited | Respect `retry_after_sec`; if `<= 60s` the wrapper waits and retries once; do not rotate accounts |
 
 ## Security model
 
@@ -328,6 +351,8 @@ See [`SECURITY.md`](SECURITY.md) for reporting and secret-handling guidance.
 | `--task-file` for long prompts | Avoids shell quoting bugs and makes tasks reviewable |
 | Verify-before-adopt | Consumer web models can be slow or confidently wrong |
 | Web plans, host verifies, host executes | Stronger web model contributes planning without gaining write access |
+| Smart `--continue` reuse + one-time permission warm-up | Keeps same-project follow-ups in one live chat (skipping `@AppName` popups) and avoids repeated Allow/Deny prompts for read-only tools |
+| Safe auto-recovery + approval-boundary focus | Non-human failures (5/7/12/15) recover once automatically; exit `4` only focuses the tab and notifies, preserving the no-auto-click boundary |
 | Separate debugging Chrome | Isolates cookies, language, and automation from daily browsing |
 
 ## Troubleshooting
@@ -337,7 +362,14 @@ Quick symptoms:
 - **"MCP server could not be reached"** → check gateway `/health`, tunnel target,
   and public reachability; if using Tailscale Funnel, try
   `tailscale debug pick-new-derp`.
-- **Allow/Deny card** → ask the user to approve in Chrome; never auto-click.
+- **Allow/Deny card** → `gemlatch-delegate-run.sh` automatically focuses the
+  matching debugging Chrome tab and sends a desktop notification; ask the user
+  to click **Always allow** for read-only tools, or run `gemlatch-warmup.sh`
+  once up front to reduce future interruptions; never auto-click.
+- **`exit 12` / `send_state_unknown` (`@GemLatch` completion popup stuck)** → the
+  wrapper automatically reloads the Gemini tab via `focus-gemini.sh --reload`
+  and retries once with `--new-chat`; for everyday same-project follow-ups,
+  `--continue` skips the `@AppName` trigger.
 - **Timeout / stuck "Connecting"** → check `gemlatch task status`, cancel stale
   tasks, retry with a larger timeout and smaller scope.
 - **Tool count is 8 instead of 10** → start with `--enable-delegate`, then

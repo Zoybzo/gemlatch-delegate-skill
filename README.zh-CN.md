@@ -30,6 +30,7 @@ GemLatch 借助 Google 官方的 Custom MCP Apps / Developer Mode，把 Gemini �
 - **只读优先**：内置 `recon` / `review` 模板，调研、评审不碰文件。
 - **一次一个任务**：避免单网关的 workspace 并发冲突。
 - **尊重人工审批**：Gemini 的 Allow/Deny 卡片永远不交给脚本代点。
+- **低摩擦封装与安全自愈（v1.3.0）**：同项目默认智能 `--continue` 复用会话、一次性只读权限预热（**Always allow**）、对非人工错误（退出码 `5/7/12/15`）做有限次安全自愈；遇到审批卡（退出码 `4`）时自动置顶对应调试 Chrome 标签页并发送桌面通知，绝不代点。
 - **可移植**：只用占位符和配置说明，不包含任何个人路径、主机名、账号或密钥。
 
 ## 仓库内容
@@ -59,8 +60,9 @@ flowchart LR
     A -->|"核对后的结论"| U
 ```
 
-- 宿主 Agent 写一份自包含的任务描述，然后调用 CLI。
-- GemLatch 在专用 Chrome 里新开一个 Gemini 网页对话，发送 `@应用名` 和任务 id；Gemini 通过 MCP 工具读指定 workspace 里的文件。
+- 宿主 Agent 写一份自包含的任务描述，然后调用推荐的只读封装脚本 `scripts/gemlatch-delegate-run.sh`（原始 `gemlatch delegate` CLI 仍可直接使用）。
+- 封装脚本默认用智能 `--continue`（`--session auto`）复用当前项目活跃的 Gemini 网页端对话，跳过 `@应用名` 触发；只有在新项目、对话超龄/超轮或已不在打开状态，以及自愈重试时才新开对话。
+- GemLatch 发送任务 id，等待 Gemini 通过 MCP 工具读指定 workspace 里的文件。
 - Gemini 用 nonce 定界符返回结果，GemLatch 生成紧凑 JSON 报告（状态、摘要、风险、改动文件）交给宿主。
 - 宿主 Agent 核对报告后再继续规划或改代码——Gemini 只是顾问，不直接当最终事实来源。
 
@@ -113,12 +115,19 @@ flowchart LR
    tailscale funnel --bg --yes --https=443 http://127.0.0.1:3006
    ```
    MCP 地址形如 `https://<公网域名>/mcp/<key>`，**把完整 URL 当密码保管**。
-4. **启动专用 Chrome**：开启远程调试并使用独立 profile：
+4. **启动专用 Chrome**：优先使用自带启动脚本（幂等，端口上已有 CDP 时会直接跳过）：
+   ```bash
+   skills/gemlatch-delegate/scripts/launch-chrome.sh --cdp-port 9222
+   ```
+   它使用独立 profile 启动 `--app` 单窗模式，并关闭后台节流。也可以手动用相同参数启动（详见 [`references/setup.md`](skills/gemlatch-delegate/references/setup.md)）：
    ```bash
    open -na "Google Chrome" --args \
      --remote-debugging-port=9222 \
      --user-data-dir="$HOME/.gemlatch-chrome-profile" \
-     "https://gemini.google.com/app?hl=en"
+     --disable-background-timer-throttling \
+     --disable-backgrounding-occluded-windows \
+     --disable-renderer-backgrounding \
+     --app="https://gemini.google.com/app?hl=en"
    ```
    登录 Gemini 网页端，把 Google 账号语言设为 English (United States)，保持窗口开启，并打开 Developer Mode。
 5. **注册 Custom MCP App**：在 Gemini Developer Mode 中填入完整 MCP URL，选择 *Streamable HTTP*。使用 `--enable-delegate` 时应看到 **10 个工具**。
@@ -213,7 +222,7 @@ GemLatch 与宿主模型无关：DeepSeek/pi worker、Codex、Claude Code、Open
 
 - **注意沙箱根目录**：先看 `/health` 里的 `root`。worker 的 worktree 往往不在网关 root 下（例如不在 `$HOME/Projects`）。不要为了方便把 root 放大到整个 home 目录；可以让编排层针对 root 内的项目目录跑完规划、把 JSON 报告交给 worker，或专门配置一个包含该 worktree 的窄 root。
 - **所有调用方串行**：一个网关只有一个全局 workspace 和一个 Gemini 网页端会话。多个 Agent/worker 要配外部队列或锁，不能 `--concurrent`，也不能在上一个任务返回前派下一个；结束后重置 workspace。
-- **遇到人工边界就停**：worker 在退出码 4（Allow/Deny 审批卡）、5、7、12 时必须停止并上报编排层；绝不能用脚本点审批卡，也不能自己加 `--allow-write`/`--force`。
+- **遇到人工边界就停**：`gemlatch-delegate-run.sh` 会对退出码 5/7/12/15 做一次安全自愈；若自愈后仍失败，或出现退出码 4（Allow/Deny 审批卡），worker 必须停止并上报编排层；绝不能用脚本点审批卡，也不能自己加 `--allow-write`/`--force`。
 
 ### 先让 Gemini 网页端规划，再核对执行
 
@@ -229,11 +238,11 @@ GemLatch 与宿主模型无关：DeepSeek/pi worker、Codex、Claude Code、Open
 | 退出码 | 含义 | 处理 |
 | --- | --- | --- |
 | `0` | 完成 | 核对报告，继续 |
-| `4` | `needs_human`，出现 Allow/Deny 卡片 | 让用户到 Chrome 里审批，然后重新发起任务 |
-| `5` | 超时 | 用 `--timeout-sec 240`~`300` 重试一次 |
-| `7` | `completed_unreported` / 结果格式无效 | 取消残留任务，换更清晰的任务文件重试 |
-| `12` | 触发/提交失败 | 刷新 Gemini 页面后重试 |
-| `15` | 触发限流 | 遵守 `retry_after_sec`，不要轮换账号 |
+| `4` | `needs_human`，出现 Allow/Deny 卡片 | 封装脚本自动置顶精确 CDP 标签页并发送桌面通知（绝不代点）；请用户对只读工具点击 **Always allow**，或提前运行一次 `gemlatch-warmup.sh` |
+| `5` | 超时 | 封装脚本自动取消残留任务，并以 `--timeout-sec 300`（若当前已大于等于 300 则保持）重试一次 |
+| `7` | `completed_unreported` / 结果格式无效 | 封装脚本自动取消残留任务，并以 `--new-chat` 重试一次 |
+| `12` | 触发/提交失败（如 `@GemLatch` 补全弹层未收起） | 封装脚本自动取消残留任务、通过 `focus-gemini.sh --reload` 刷新页面并以 `--new-chat` 重试一次；两次仍失败才置顶标签页提示检查 |
+| `15` | 触发限流 | 遵守 `retry_after_sec`；若 `<= 60s`，封装脚本自动等待后重试一次；不要轮换账号 |
 
 ## 安全模型
 
@@ -256,6 +265,8 @@ GemLatch 与宿主模型无关：DeepSeek/pi worker、Codex、Claude Code、Open
 | 长任务用 `--task-file` | 避免 shell 引号问题，任务也可审阅 |
 | 先核对再采用 | 网页端模型可能慢，也可能自信地答错 |
 | 网页端规划、宿主核对并执行 | 发挥更强模型的规划能力，同时不给它写权限 |
+| 智能 `--continue` 复用 + 一次性权限预热 | 同项目任务留在同一对话里（跳过 `@应用名` 弹层），也避免日常任务反复弹窗 |
+| 安全自愈与审批边界自动唤醒 | 非人工故障（5/7/12/15）自动恢复一次；退出码 `4` 仅置顶标签页并通知用户，守住不代点边界 |
 | 专用调试 Chrome | 与日常浏览的 cookie、语言、自动化隔离 |
 
 ## 故障排查
@@ -263,7 +274,8 @@ GemLatch 与宿主模型无关：DeepSeek/pi worker、Codex、Claude Code、Open
 常见症状：
 
 - **提示 MCP server could not be reached** → 检查网关 `/health`、隧道目标、公网可达性；Tailscale Funnel 下可试 `tailscale debug pick-new-derp`。
-- **弹出 Allow/Deny 卡片** → 让用户在 Chrome 里点允许，绝不自动代点。
+- **弹出 Allow/Deny 卡片** → `gemlatch-delegate-run.sh` 会自动置顶对应的调试 Chrome 标签页并发送桌面通知；请用户对只读工具点击 **Always allow**，或首次运行一次 `gemlatch-warmup.sh` 显著减少打断；绝不脚本代点。
+- **`exit 12` / `send_state_unknown`（`@GemLatch` 补全弹层挂起）** → 封装脚本会自动通过 `focus-gemini.sh --reload` 刷新页面并改用 `--new-chat` 重试一次；日常多轮同项目任务使用 `--continue` 可跳过 `@应用名` 触发。
 - **超时 / 一直 Connecting** → 查看 `gemlatch task status`，取消残留任务，缩小范围并加大超时后重试。
 - **工具数是 8 而不是 10** → 用 `--enable-delegate` 启动，然后在 Developer Mode 刷新并重新保存 MCP App。
 - **Agent 看不到 Skill** → 复制目录后新开会话。
