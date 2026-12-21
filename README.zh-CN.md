@@ -113,7 +113,44 @@ flowchart LR
    ```bash
    gemlatch doctor --port 3006 --cdp-port 9222
    ```
-7. **安装 Skill**：把 `skills/gemlatch-delegate/` 复制到宿主 Agent 的 skills 目录，并新开一个会话。
+7. **安装 Skill**：将本 Skill 安装到宿主 Agent 的 skills 目录，并新开一个会话。
+
+   **通过 [`skills`](https://github.com/vercel-labs/skills) 一行命令安装（需 Node.js >= 22.20）：**
+
+   ```bash
+   # 交互式选择宿主和安装范围
+   npx skills add Zoybzo/gemlatch-delegate-skill --skill gemlatch-delegate
+
+   # 或按宿主全局安装（去掉 -g 则仅安装到当前项目）
+   npx skills add Zoybzo/gemlatch-delegate-skill --skill gemlatch-delegate -g -a claude-code
+   npx skills add Zoybzo/gemlatch-delegate-skill --skill gemlatch-delegate -g -a codex
+   npx skills add Zoybzo/gemlatch-delegate-skill --skill gemlatch-delegate -g -a opencode
+   npx skills add Zoybzo/gemlatch-delegate-skill --skill gemlatch-delegate -g -a gemini-cli
+   ```
+
+   **手动软链接/复制（无需 Node.js，适用于 macOS/Linux）：**
+
+   克隆仓库后，将 `skills/gemlatch-delegate` 软链接或复制到对应宿主的 skills 目录：
+
+   | 宿主 Agent | 全局 skills 目录 | 项目级目录 |
+   | --- | --- | --- |
+   | Claude Code | `~/.claude/skills/gemlatch-delegate` | `.claude/skills/gemlatch-delegate` |
+   | Codex | `~/.agents/skills/gemlatch-delegate` | `.agents/skills/gemlatch-delegate` |
+   | OpenCode | `~/.config/opencode/skills/gemlatch-delegate`（也读取 `~/.agents/skills/`） | `.opencode/skills/gemlatch-delegate` |
+   | Gemini CLI | `~/.gemini/skills/gemlatch-delegate`（也读取 `~/.agents/skills/`） | `.gemini/skills/gemlatch-delegate` |
+
+   ```bash
+   git clone https://github.com/Zoybzo/gemlatch-delegate-skill.git ~/.local/share/gemlatch-delegate-skill
+
+   # 示例：为 Claude Code 创建软链接（其他宿主按上表替换目标路径即可）
+   mkdir -p ~/.claude/skills && ln -sfn ~/.local/share/gemlatch-delegate-skill/skills/gemlatch-delegate ~/.claude/skills/gemlatch-delegate
+   ```
+
+   在 Windows 上请复制文件夹而不是创建软链接，例如复制到
+   `%USERPROFILE%\.claude\skills\gemlatch-delegate`。
+
+   安装后新开一个会话，宿主即可自动发现 `SKILL.md`。Antigravity 的专用路径见
+   [`references/setup.md`](skills/gemlatch-delegate/references/setup.md)。
 
 ## 在 Agent 对话里怎么用
 
