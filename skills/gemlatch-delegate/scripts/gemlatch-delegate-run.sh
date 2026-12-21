@@ -34,7 +34,7 @@ CONTINUE_MAX_TURNS="${GEMLATCH_CONTINUE_MAX_TURNS:-5}"
 RESET_ROOT="${GEMLATCH_RESET_ROOT:-}"
 NO_RESET=0
 NO_FOCUS=0
-WEB_MODEL="${GEMLATCH_WEB_MODEL:-}"
+WEB_MODEL="${GEMLATCH_WEB_MODEL:-Helium}"
 UI_MODE="${GEMLATCH_UI_MODE:-}"
 EXTRA_ARGS=()
 
@@ -59,7 +59,7 @@ Options:
   --continue                 Shortcut for --session continue
   --new-chat                 Shortcut for --session new-chat
   --tab-url <URL>            Attach to a specific open Gemini Web tab URL
-  --web-model <MODELS>       Required Gemini Web model(s) (optional)
+  --web-model <MODELS>       Required Gemini Web model(s) (default: Helium; pass "auto" to skip, or e.g. "Neon")
   --ui-mode <MODE>           Required Gemini Web UI mode (optional)
   --port <PORT>              Gateway port (default: 3006)
   --cdp-port <PORT>          Chrome CDP port (default: 9222)
@@ -300,12 +300,29 @@ tg = str(d.get("target_id") or "")
 cu = str(d.get("chat_url") or "")
 ra = str(d.get("retry_after_sec") or "")
 changed = d.get("changed_files") or []
+tool_calls = d.get("mcp_tool_calls")
+try:
+    tool_calls_int = int(tool_calls) if tool_calls is not None else -1
+except Exception:
+    tool_calls_int = -1
+summary_l = (str(d.get("summary") or "") + "\n" + str(d.get("web_reply_excerpt") or "")).lower()
+error_markers = (
+    "no tool calls are remaining",
+    "tool is not available",
+    "not available in this environment",
+    "no tool calls can be executed",
+    "cannot retrieve task",
+    "wasn't able to call the get_pending_task",
+)
+false_done = 1 if (tool_calls_int == 0 and any(m in summary_l for m in error_markers)) else 0
 print("R_TASK_ID=" + shlex.quote(tid))
 print("R_STATUS=" + shlex.quote(st))
 print("R_TARGET_ID=" + shlex.quote(tg))
 print("R_CHAT_URL=" + shlex.quote(cu))
 print("R_RETRY_AFTER=" + shlex.quote(ra))
 print("R_CHANGED_COUNT=" + str(len(changed)))
+print("R_TOOL_CALLS=" + str(tool_calls_int))
+print("R_FALSE_DONE=" + str(false_done))
 PY
 }
 
@@ -356,7 +373,7 @@ run_once() {
   else
     cmd+=(--prompt "$PROMPT")
   fi
-  if [[ -n "$WEB_MODEL" ]]; then
+  if [[ -n "$WEB_MODEL" && "$WEB_MODEL" != "auto" && "$WEB_MODEL" != "none" ]]; then
     cmd+=(--web-model "$WEB_MODEL")
   fi
   if [[ -n "$UI_MODE" ]]; then
@@ -400,11 +417,21 @@ while true; do
   R_CHAT_URL=""
   R_RETRY_AFTER=""
   R_CHANGED_COUNT=0
+  R_TOOL_CALLS=-1
+  R_FALSE_DONE=0
   if [[ -f "$REPORT_PATH" ]]; then
     eval "$(read_report_fields)"
   fi
 
   if [[ "$RC" -eq 0 ]]; then
+    if [[ "$R_FALSE_DONE" -eq 1 ]]; then
+      echo "[gemlatch-run] ERROR: false-completed report detected (mcp_tool_calls=0 and Gemini reported tools unavailable / no tool calls remaining)." >&2
+      echo "[gemlatch-run] Cool down 1-2 minutes, keep one clean https://gemini.google.com/app?hl=en tab, and refresh the app in Developer Mode if needed. Report: ${REPORT_PATH}" >&2
+      exit 7
+    fi
+    if [[ "$R_TOOL_CALLS" -eq 0 ]]; then
+      echo "[gemlatch-run] WARNING: report completed with mcp_tool_calls=0; verify Gemini actually read the workspace before trusting the answer." >&2
+    fi
     record_reuse_turn "$CHOSEN_MODE" "$R_TARGET_ID"
     if [[ "$R_CHANGED_COUNT" -gt 0 ]]; then
       echo "[gemlatch-run] WARNING: report lists ${R_CHANGED_COUNT} changed_files during a read-only run! Inspect git diff immediately." >&2

@@ -47,6 +47,24 @@ longer accept tools.
 
 Clicking the card by script is a compliance and security violation. Do not do it.
 
+### "Connecting to GemLatch" stays visible in Gemini Web
+
+Gemini Web's UI often leaves `Connecting to GemLatch` displayed throughout a
+multi-step tool run and even after a conversation finishes. Treat the gateway
+heartbeat as the source of truth instead of the label:
+
+```bash
+gemlatch task status --port 3006
+```
+
+- If `completed_calls` keeps rising and `last_activity_at` is recent, the task
+  is healthy and making progress (slow `Neon` runs pause longer between tool
+  calls; prefer `--web-model Helium` for routine recon, which is the default in
+  `scripts/gemlatch-delegate-run.sh`).
+- Only cancel/retry if `completed_calls` stalls with `in_flight_calls: 0` for
+  over a minute, or if the tab shows an explicit error such as
+  `Unavailable Tool Error`.
+
 ### Timeout (exit code 5)
 
 Gemini Web (especially Neon/Chat mode) can be slow or temporarily busy. Check
@@ -83,9 +101,16 @@ window with `scripts/launch-chrome.sh` and rerun `gemlatch doctor`.
 
 Symptom: the prompt was submitted (`send_phase: "sent"`), but the report shows
 `mcp_tool_calls: 0` or Gemini Web replies with
-`no tool calls are remaining in this session (and the gemlatch tool is not available here)`.
-This can also appear together with `exit_code: 12` (`send_state_unknown`) or
-`exit_code: 5` (`timed_out`).
+`no tool calls are remaining in this turn/session` or
+`get_pending_task is not available in this environment`.
+This can appear with `exit_code: 12` (`send_state_unknown`), `exit_code: 5`
+(`timed_out`), or even a **false `exit_code: 0` / `status: "completed"`** if
+Gemini wraps the error message inside nonce delimiters after a follow-up prompt.
+
+> **Developer Mode is account-persistent.** You do **not** need to re-enable
+> Developer Mode every time you open a Gemini tab. Opening Developer Mode can
+> make things appear to "fix themselves" only because it re-syncs the Custom MCP
+> App connection/schema for the session.
 
 Check in this order:
 

@@ -222,9 +222,10 @@ can also ask explicitly:
 > `<PROJECT_DIR>`, focusing on `<area>`. Do not modify any files. Verify its
 > findings before adding them to your plan.
 
-Or run the bundled low-friction wrapper (handles health checks, smart
-`--continue` session reuse, automatic recovery for exit codes 5/7/12/15,
-workspace reset, and automatic Chrome tab focus + notification on exit 4):
+Or run the bundled low-friction wrapper (handles health checks, defaults to
+`--web-model Helium`, smart `--continue` session reuse, automatic recovery for
+exit codes 5/7/12/15, workspace reset, and automatic Chrome tab focus +
+notification on exit 4):
 
 ```bash
 skills/gemlatch-delegate/scripts/gemlatch-delegate-run.sh \
@@ -370,8 +371,10 @@ Quick symptoms:
   wrapper automatically reloads the Gemini tab via `focus-gemini.sh --reload`
   and retries once with `--new-chat`; for everyday same-project follow-ups,
   `--continue` skips the `@AppName` trigger.
-- **Timeout / stuck "Connecting"** → check `gemlatch task status`, cancel stale
-  tasks, retry with a larger timeout and smaller scope.
+- **Timeout / stuck "Connecting to GemLatch"** → Gemini Web may leave that
+  label visible while working or after finishing; check `gemlatch task status`
+  for `completed_calls` / `last_activity_at` first. Prefer `--web-model Helium`
+  (wrapper default) over slower `Neon` for routine recon.
 - **Tool count is 8 instead of 10** → start with `--enable-delegate`, then
   refresh and re-save the MCP app in Developer Mode.
 - **Skill not visible to agent** → start a new session after copying the skill

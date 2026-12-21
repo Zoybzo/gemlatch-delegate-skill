@@ -180,7 +180,7 @@ flowchart LR
 
 > 用 `gemlatch-delegate` Skill，对 `<项目目录>` 做一次只读评审，重点看 `<模块>`。不要修改任何文件，拿到结果后先核对，再纳入你的计划。
 
-推荐直接用自带的低摩擦封装脚本（自动健康检查、同项目智能 `--continue` 复用对话、自动处理退出码 5/7/12/15 并在结束时重置 workspace；遇到退出码 4 审批卡时自动把对应 Chrome 标签页置顶并弹窗通知，绝不代点）：
+推荐直接用自带的低摩擦封装脚本（自动健康检查、默认 `--web-model Helium`、同项目智能 `--continue` 复用对话、自动处理退出码 5/7/12/15 并在结束时重置 workspace；遇到退出码 4 审批卡时自动把对应 Chrome 标签页置顶并弹窗通知，绝不代点）：
 
 ```bash
 skills/gemlatch-delegate/scripts/gemlatch-delegate-run.sh \
@@ -276,7 +276,7 @@ GemLatch 与宿主模型无关：DeepSeek/pi worker、Codex、Claude Code、Open
 - **提示 MCP server could not be reached** → 检查网关 `/health`、隧道目标、公网可达性；Tailscale Funnel 下可试 `tailscale debug pick-new-derp`。
 - **弹出 Allow/Deny 卡片** → `gemlatch-delegate-run.sh` 会自动置顶对应的调试 Chrome 标签页并发送桌面通知；请用户对只读工具点击 **Always allow**，或首次运行一次 `gemlatch-warmup.sh` 显著减少打断；绝不脚本代点。
 - **`exit 12` / `send_state_unknown`（`@GemLatch` 补全弹层挂起）** → 封装脚本会自动通过 `focus-gemini.sh --reload` 刷新页面并改用 `--new-chat` 重试一次；日常多轮同项目任务使用 `--continue` 可跳过 `@应用名` 触发。
-- **超时 / 一直 Connecting** → 查看 `gemlatch task status`，取消残留任务，缩小范围并加大超时后重试。
+- **超时 / 一直显示 `Connecting to GemLatch`** → Gemini 网页端在执行中甚至结束后都可能常驻该文案；先看 `gemlatch task status` 里的 `completed_calls` / `last_activity_at` 判断是否真卡住。常规调研优先用 `Helium`（封装脚本默认），少用慢很多的 `Neon`。
 - **工具数是 8 而不是 10** → 用 `--enable-delegate` 启动，然后在 Developer Mode 刷新并重新保存 MCP App。
 - **Agent 看不到 Skill** → 复制目录后新开会话。
 

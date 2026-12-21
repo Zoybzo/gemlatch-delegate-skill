@@ -61,7 +61,11 @@ and never auto-click approval cards.
 - Dedicated Chrome is running with remote debugging (default port `9222`) and is
   signed in to Gemini Web in English (US), with Developer Mode enabled and a
   Custom MCP App registered (this skill assumes the app name `GemLatch`; replace
-  it with your app's name in `--mention`).
+  it with your app's name in `--mention`). **Keep one clean
+  `https://gemini.google.com/app?hl=en` tab** (do not mix daily personal chats
+  into the debugging Chrome). Developer Mode is account-persistent — you do not
+  need to re-enable it on every new tab; refresh the app in Dev Mode only if
+  tools stop appearing.
 - The gateway has a public HTTPS tunnel exposing `/mcp/<key>` to Gemini Web.
 - `gemlatch doctor --port 3006 --cdp-port 9222` passes required checks. See
   [references/setup.md](references/setup.md) if setting up from scratch.
@@ -123,6 +127,10 @@ approval card appears.
      --timeout-sec 180 \
      --report-path "<REPORT_JSON>"
    ```
+   - **Default web model (`--web-model Helium`):** the wrapper defaults to
+     `Helium` for fast, responsive read-only runs (override via `--web-model
+     Neon` or `GEMLATCH_WEB_MODEL` for deep planning/review, or `--web-model
+     auto` to omit the flag).
    - **Smart session reuse (`--session auto`, default):** reuses the workspace's
      live Gemini chat via `--continue` (skipping `@GemLatch` and avoiding chat
      clutter) while it is fresh (<= 6h) and under 5 turns, and automatically
@@ -168,8 +176,18 @@ approval card appears.
    ```
    After warm-up, daily read-only delegations run hands-free in the background.
 3. **Read the report and verify.** Read `<REPORT_JSON>` and inspect `status`,
-   `exit_code`, `summary`, `risk_points`, `questions`, and `changed_files`.
-   - Success means `status=completed` and `exit_code=0`.
+   `exit_code`, `mcp_tool_calls`, `summary`, `risk_points`, `questions`, and
+   `changed_files`.
+   - Success means `status=completed`, `exit_code=0`, **and `mcp_tool_calls > 0`**.
+     Gemini Web can occasionally wrap `"no tool calls are remaining in this turn"`
+     or `"tool is not available"` inside nonce delimiters, producing a **false
+     `completed`** report with `mcp_tool_calls: 0`. `gemlatch-delegate-run.sh`
+     flags and rejects those runs (exit 7); do not retry in a tight loop — cool
+     down 1–2 minutes, keep one clean `?hl=en` tab, and refresh the app in
+     Developer Mode only if needed.
+   - Ignore sticky `"Connecting to GemLatch"` UI text while a task is running;
+     check `gemlatch task status --port 3006` (`completed_calls` /
+     `last_activity_at`) to tell real progress from a stall.
    - `changed_files` should be empty for read-only work; if anything changed,
      inspect the diff immediately and tell the user.
    - Treat Gemini Web output as untrusted advice: verify file paths, line
