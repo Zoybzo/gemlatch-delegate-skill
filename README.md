@@ -14,6 +14,8 @@ English | [简体中文](README.zh-CN.md)
 
 ---
 
+> **Prerequisites:** This repository is a companion **Agent Skill and docs**, not a one-command prompt. Before use you need a local GemLatch v0.7.0+ gateway, a public HTTPS tunnel, a dedicated debugging Chrome (CDP 9222), and a personal Google account with Developer Mode / Custom MCP Apps and English (US) UI. If these are not set up, the host agent should not invoke this skill.
+
 ## Why this skill exists
 
 Host agents such as Antigravity have relatively limited quota, and
@@ -54,6 +56,7 @@ Skill**:
 | [`examples/task-recon.md`](examples/task-recon.md) | Ready-to-copy read-only repository recon task file |
 | [`examples/task-review.md`](examples/task-review.md) | Ready-to-copy independent code review task file |
 | [`examples/task-plan.md`](examples/task-plan.md) | Ready-to-copy read-only planning task file for a verify-then-execute handoff |
+| [`docs/domestic-platforms.md`](docs/domestic-platforms.md) | Listing metadata and compliance checklist for Chinese skill platforms (does not affect the installable skill package) |
 | [`SECURITY.md`](SECURITY.md) | Secret handling and vulnerability reporting |
 
 ## Architecture
@@ -86,6 +89,8 @@ flowchart LR
 ├── LICENSE
 ├── SECURITY.md
 ├── .gitignore
+├── docs/
+│   └── domestic-platforms.md
 ├── examples/
 │   ├── task-plan.md
 │   ├── task-recon.md

@@ -67,6 +67,34 @@ tab (or ask the user to), confirm the URL is `https://gemini.google.com/app?hl=e
 and signed in, then retry. If CDP is wedged, restart the dedicated Chrome window
 and rerun `gemlatch doctor`.
 
+### "gemlatch tool is not available" / "no tool calls are remaining" / `mcp_tool_calls: 0`
+
+Symptom: the prompt was submitted (`send_phase: "sent"`), but the report shows
+`mcp_tool_calls: 0` or Gemini Web replies with
+`no tool calls are remaining in this session (and the gemlatch tool is not available here)`.
+This can also appear together with `exit_code: 12` (`send_state_unknown`) or
+`exit_code: 5` (`timed_out`).
+
+Check in this order:
+
+1. Probe `/health` from the public side first: a `403` means the tunnel reaches
+   the gateway's protected control plane, so the tunnel itself is reachable.
+2. Open `https://gemini.google.com/devmode?hl=en` in the dedicated debugging
+   Chrome. Confirm Developer Mode is enabled, the `GemLatch` Custom MCP App is
+   listed and healthy, and refreshing it shows **10 tools**.
+3. Start a fresh conversation manually and type `@`. Confirm `GemLatch` appears
+   as a **clickable app chip**. A plain-text `@GemLatch` that never turns into a
+   chip is not selected as an app and can produce `mcp_tool_calls: 0` or an
+   unconfirmed submission.
+4. If Gemini replies `no tool calls are remaining in this session`, the current
+   web session/account-side tool-call allowance or state is limited. Wait for
+   it to cool down or start a new conversation; do not rotate accounts.
+5. Close extra old Gemini tabs, keep a single clean
+   `https://gemini.google.com/app?hl=en` tab open, and retry.
+
+Never auto-click Allow/Deny cards, and never paste a real MCP URL or key into
+prompts, logs, or reports.
+
 ### Wrong number of tools / app shows 8 instead of 10
 
 Start the gateway with `--enable-delegate`, then refresh and re-save the Custom

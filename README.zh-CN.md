@@ -14,6 +14,8 @@
 
 ---
 
+> **使用前提（必读）：** 本仓库是配套的 **Agent Skill 与文档**，不是“一键安装即用”的纯提示词。使用前需自备：本地 GemLatch v0.7.0+ 网关、公网 HTTPS 隧道、专用调试 Chrome（CDP 9222），以及支持 Developer Mode / Custom MCP Apps 且界面为英文（US）的个人 Google 账号。未部署好这些前提时，宿主 Agent 不应调用本 Skill。
+
 ## 为什么做这个 Skill
 
 **反重力（Antigravity）等宿主 Agent 的额度相对较少，仓库级阅读、反复评审和二次核对很快就会把额度消耗掉；而 Gemini 网页端（消费级 Gemini App）的额度通常多得多，限制也彼此独立。** 这个 Skill 就是为了把耗上下文的只读调研和代码评审挪到 Gemini 网页端，省下宝贵的反重力 / 宿主模型额度，留给规划、改代码和最终核对。
@@ -40,6 +42,7 @@ GemLatch 借助 Google 官方的 Custom MCP Apps / Developer Mode，把 Gemini �
 | [`examples/task-recon.md`](examples/task-recon.md) | 可直接复制使用的只读调研任务文件 |
 | [`examples/task-review.md`](examples/task-review.md) | 可直接复制使用的独立代码评审任务文件 |
 | [`examples/task-plan.md`](examples/task-plan.md) | 可直接复制使用的只读规划任务文件，用于「先核对再执行」流程 |
+| [`docs/domestic-platforms.md`](docs/domestic-platforms.md) | 面向国内 Skill 平台的上架元数据与合规清单（不影响可安装 Skill 包内容） |
 | [`SECURITY.md`](SECURITY.md) | 密钥处理与漏洞报告说明 |
 
 ## 架构
@@ -68,6 +71,8 @@ flowchart LR
 ├── LICENSE
 ├── SECURITY.md
 ├── .gitignore
+├── docs/
+│   └── domestic-platforms.md
 ├── examples/
 │   ├── task-plan.md
 │   ├── task-recon.md

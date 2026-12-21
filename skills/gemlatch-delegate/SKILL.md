@@ -5,13 +5,17 @@ description: >-
   second-opinion verification to Gemini Web through GemLatch to preserve scarce
   host quota such as Antigravity quota. Proactively use this skill when a task
   requires reading several files or a whole repository, reviewing a diff or
-  plan, or checking facts independently, unless the user forbids external tools.
-  Any host model with shell access can call it, including DeepSeek/pi workers,
-  Codex, Claude Code, OpenCode, and Orca workers. Do not use for code edits,
+  plan, or checking facts independently, unless the user forbids external tools,
+  and only when the local gemlatch CLI and gateway are already installed and
+  healthy. If gemlatch is not installed or the gateway/health is unreachable, do
+  not attempt to call this skill: briefly state the prerequisites and continue
+  the current task. Any host model with shell access can call it, including
+  DeepSeek/pi workers, Codex, Claude Code, OpenCode, and Orca workers. Do not
+  use for code edits,
   secrets, approval bypass, OAuth relaying, or concurrent tasks sharing one
   workspace.
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
   upstream: https://github.com/DicSeek/gemlatch
 ---
 
@@ -46,6 +50,10 @@ and never auto-click approval cards.
   Gemini Web.
 - Do **not** use it for edits, secrets, high-frequency parallel calls, or tasks
   that depend on hidden conversation context.
+- Do **not** use it when `gemlatch` is not installed, the gateway `/health`
+  check is unreachable, or `delegate=true` is not enabled; do not retry in a
+  loop — state the prerequisite and point to
+  [references/setup.md](references/setup.md), then continue the current task.
 
 ## Prerequisites
 
