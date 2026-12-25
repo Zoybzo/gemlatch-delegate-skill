@@ -8,7 +8,7 @@
 
 [![Agent Skill](https://img.shields.io/badge/Agent%20Skill-portable-6f42c1)](#仓库结构)
 [![GemLatch](https://img.shields.io/badge/GemLatch-v0.7.0%2B-0b7285)](https://github.com/DicSeek/gemlatch)
-[![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
 </div>
 
@@ -294,4 +294,4 @@ GemLatch 与宿主模型无关：DeepSeek/pi worker、Codex、Claude Code、Open
 
 ## License
 
-[MIT](LICENSE) © GemLatch Delegate Skill contributors
+[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) © GemLatch Delegate Skill contributors

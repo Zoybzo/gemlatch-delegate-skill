@@ -30,7 +30,7 @@
 - **推荐标签（中文）**：`代码评审`、`仓库调研`、`只读`、`工作流`、`MCP`、`GemLatch`、`Gemini`、`Claude Code`、`Codex`、`OpenCode`、`DeepSeek`
 - **Recommended categories (EN)**：`Code Review`, `Repository Research`, `Planning`, `Read-only Workflow`, `Agent Skill`
 - **Recommended tags (EN)**：`agent-skill`, `mcp`, `gemlatch`, `gemini`, `read-only`, `code-review`, `recon`, `workflow`, `claude-code`, `codex`, `opencode`, `deepseek`
-- **License**：MIT（本仓库）；上游 GemLatch 为 GPL-3.0，二者独立。
+- **License**：MIT + NO CLAUDE License (MITNC-1.0)（本仓库）；上游 GemLatch 为 GPL-3.0，二者独立。
 
 > 说明：`skills/gemlatch-delegate/SKILL.md` 目前保持英文，以兼容国际生态与 `npx skills add` 安装方式；国内平台表单字段使用中文标题、摘要与标签即可。
 
@@ -72,7 +72,7 @@ npx skills add Zoybzo/gemlatch-delegate-skill --skill gemlatch-delegate
 
 ## License 与上游声明
 
-本仓库采用 MIT 许可证。GemLatch 是 DicSeek 的独立项目，采用 GPL-3.0 许可证；本仓库不包含其源代码或二进制文件。Gemini、Google、Chrome 是 Google LLC 的商标，本项目与其无关联。
+本仓库采用 MIT + NO CLAUDE License (MITNC-1.0)。GemLatch 是 DicSeek 的独立项目，采用 GPL-3.0 许可证；本仓库不包含其源代码或二进制文件。Gemini、Google、Chrome 是 Google LLC 的商标，本项目与其无关联。
 ````
 
 ## 审核降敏与合规自检清单
@@ -93,7 +93,7 @@ npx skills add Zoybzo/gemlatch-delegate-skill --skill gemlatch-delegate
 - [ ] 无硬编码密钥、真实 MCP URL、个人本机路径或真实任务 ID；全部使用占位符（如 `<PROJECT_DIR>`、`<TASK_FILE>`、`<REPORT_JSON>`）。
 - [ ] 明确声明 Allow/Deny 审批卡不代点，必须人工处理。
 - [ ] 内置 `recon` / `review` 模板保持只读，不默认开启写权限。
-- [ ] 明确区分许可证：本仓库 MIT，上游 GemLatch GPL-3.0，且不包含上游源码或二进制。
+- [ ] 明确区分许可证：本仓库 MIT + NO CLAUDE License (MITNC-1.0)，上游 GemLatch GPL-3.0，且不包含上游源码或二进制。
 - [ ] 不使用夸张营销词或规避风控类表述，不承诺额度、成功率或平台兼容性。
 
 ## 国内分发与社区种草建议

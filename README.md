@@ -8,7 +8,7 @@ English | [简体中文](README.zh-CN.md)
 
 [![Agent Skill](https://img.shields.io/badge/Agent%20Skill-portable-6f42c1)](#repository-layout)
 [![GemLatch](https://img.shields.io/badge/GemLatch-v0.7.0%2B-0b7285)](https://github.com/DicSeek/gemlatch)
-[![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
 </div>
 
@@ -405,4 +405,4 @@ file to the user. Platform details follow the upstream GemLatch project.
 
 ## License
 
-[MIT](LICENSE) © GemLatch Delegate Skill contributors
+[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) © GemLatch Delegate Skill contributors
